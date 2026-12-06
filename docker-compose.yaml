@@ -8,6 +8,13 @@ services:
     volumes:
       - ./config.json:/config/config.json:ro
       - ./data:/data
-    # nur lokal erreichbar; nach außen über den Reverse-Proxy (faktura.eeg-wienergy.at)
-    ports:
-      - "127.0.0.1:8095:8080"
+    # Kein Port nach außen: erreichbar nur über den Caddy-Container von eegabrechnung
+    # (faktura.eeg-wienergy.at -> eegfaktura-belege:8080)
+    networks:
+      - eegabrechnung
+
+networks:
+  eegabrechnung:
+    external: true
+    # Docker-Netz von eegabrechnung, prüfen mit: docker network ls
+    name: ${EEGABRECHNUNG_NETWORK:-eegabrechnung_default}
