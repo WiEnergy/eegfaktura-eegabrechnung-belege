@@ -1,0 +1,16 @@
+{
+  "listen": ":8080",
+  "data_dir": "/data",
+  "portal_origins": ["https://portal.eeg-wienergy.at"],
+  "scan_interval_seconds": 60,
+  "eegs": [
+    {
+      "key": "fichtengasse",
+      "name": "EEG Fichtengasse",
+      "eeg_id": "UUID-DER-EEG-IN-EEGABRECHNUNG",
+      "extension_id": "UUID-DER-PORTAL-ERWEITERUNG",
+      "secret_env": "SECRET_FICHTENGASSE",
+      "issuer": ""
+    }
+  ]
+}

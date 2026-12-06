@@ -1,0 +1,13 @@
+services:
+  eegfaktura-belege:
+    build: .
+    image: eegfaktura-belege:latest
+    container_name: eegfaktura-belege
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./config.json:/config/config.json:ro
+      - ./data:/data
+    # nur lokal erreichbar; nach außen über den Reverse-Proxy (faktura.eeg-wienergy.at)
+    ports:
+      - "127.0.0.1:8095:8080"

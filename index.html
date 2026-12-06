@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rechnungen aus EEGFaktura</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body data-origins="{{.Origins}}">
+  <main>
+    <section id="liste">
+      <header>
+        <h1>Rechnungen &amp; Gutschriften</h1>
+        <p class="hint">Belege aus der bisherigen Abrechnung (EEGFaktura).</p>
+      </header>
+      <p id="status" class="status">Wird geladen …</p>
+      <table id="tabelle" hidden>
+        <thead>
+          <tr><th>Zeitraum</th><th>Art</th><th>Nummer</th><th class="r">Betrag</th><th></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="ansicht" hidden>
+      <div class="toolbar">
+        <button id="zurueck" type="button">← Zurück zur Liste</button>
+        <span id="titel"></span>
+        <span class="spacer"></span>
+        <button id="kleiner" type="button" title="Verkleinern">−</button>
+        <button id="groesser" type="button" title="Vergrößern">+</button>
+      </div>
+      <p id="pdfstatus" class="status"></p>
+      <div id="seiten"></div>
+    </section>
+  </main>
+</body>
+</html>
