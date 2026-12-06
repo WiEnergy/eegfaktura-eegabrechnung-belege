@@ -57,38 +57,42 @@ mkdir -p data && sudo chown 10001 data     # Container läuft als UID 10001
 Mehrere Gemeinschaften: pro EEG eine Erweiterung in eegabrechnung, einen Eintrag in `eegs`
 und ein eigenes Eingangsverzeichnis.
 
-### 3. Starten
+### 3. Docker-Netz von eegabrechnung
+
+Der Container hat keinen Port nach außen. Er hängt im Docker-Netz von eegabrechnung, damit
+der Caddy-Container `eegabrechnung-caddy` ihn unter `eegfaktura-belege:8080` erreicht.
+
+```bash
+docker network ls | grep eegabrechnung
+```
+
+Heißt das Netz nicht `eegabrechnung_default` (der Name hängt vom Verzeichnis ab, in dem
+eegabrechnung liegt), trage den richtigen Namen in `.env` ein:
+
+```
+EEGABRECHNUNG_NETWORK=meinverzeichnis_default
+```
+
+### 4. Starten
+
+eegabrechnung muss laufen, damit das Netz existiert.
 
 ```bash
 docker compose up -d --build
 docker compose logs -f
 ```
 
-### 4. DNS und Reverse-Proxy
+### 5. DNS und Caddy (Container von eegabrechnung)
 
-Der Container spricht nur HTTP und lauscht nur auf `127.0.0.1:8095`. HTTPS übernimmt der
-Reverse-Proxy, der auf dem Server ohnehin vor eegabrechnung läuft. HTTPS ist Pflicht:
+HTTPS und Zertifikat übernimmt der Caddy-Container von eegabrechnung. HTTPS ist Pflicht:
 eegabrechnung akzeptiert für Erweiterungen nur `https://`-Adressen.
 
 **a) DNS:** beim Domain-Anbieter einen Eintrag für `faktura.eeg-wienergy.at` anlegen, der auf
 den Server zeigt. Entweder als `A`/`AAAA` mit der IP des Servers oder als `CNAME` auf den Namen,
 unter dem eegabrechnung schon läuft. Prüfen mit `nslookup faktura.eeg-wienergy.at`.
+Der Eintrag muss stehen, bevor Caddy neu startet, sonst bekommt Caddy kein Zertifikat.
 
-**b) Proxy-Eintrag:** je nachdem, was auf dem Server läuft:
-
-*Caddy direkt auf dem Server* (holt das Zertifikat automatisch), in `/etc/caddy/Caddyfile`:
-
-```
-faktura.eeg-wienergy.at {
-    reverse_proxy 127.0.0.1:8095
-}
-```
-
-danach `sudo systemctl reload caddy`.
-
-*Caddy als Container* (z. B. `eegabrechnung-caddy` aus dem eegabrechnung-Compose):
-`127.0.0.1` zeigt dort auf den Caddy-Container selbst. Daher den Belege-Container ins Netz
-von Caddy hängen und über den Containernamen ansprechen:
+**b) Caddyfile ergänzen:** im eegabrechnung-Verzeichnis ans Ende von `caddy/Caddyfile`:
 
 ```
 faktura.eeg-wienergy.at {
@@ -96,42 +100,29 @@ faktura.eeg-wienergy.at {
 }
 ```
 
-In `docker-compose.yaml` dieses Repos dazu ergänzen (Netzname mit `docker network ls` prüfen):
+**c) Caddy neu starten** (im eegabrechnung-Verzeichnis):
 
-```yaml
-services:
-  eegfaktura-belege:
-    networks: [proxy]
-networks:
-  proxy:
-    external: true
-    name: eegabrechnung_default
+```bash
+docker compose --profile caddy restart eegabrechnung-caddy
+docker compose --profile caddy logs -f eegabrechnung-caddy   # Zertifikat für faktura.… sollte erscheinen
 ```
 
-danach `docker compose up -d` hier und im Caddy-Verzeichnis
-`docker compose exec eegabrechnung-caddy caddy reload --config /etc/caddy/Caddyfile`.
+Ein Neustart statt `caddy reload` ist Absicht: Die Caddyfile ist als einzelne Datei
+eingebunden, und nach dem Bearbeiten sieht der laufende Container sonst oft noch die alte
+Fassung.
 
-*nginx:*
+Hinweis: `caddy/Caddyfile` ist eine Datei aus dem eegabrechnung-Repo. Ändert sie sich bei einem
+Update, musst du den Block beim `git pull` übernehmen.
 
-```
-server {
-    listen 443 ssl http2;
-    server_name faktura.eeg-wienergy.at;
-    # ssl_certificate … (z. B. per certbot --nginx -d faktura.eeg-wienergy.at)
-    location / {
-        proxy_pass http://127.0.0.1:8095;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto https;
-    }
-}
-```
-
-Wichtig: Der Proxy darf keine eigenen `X-Frame-Options`- oder `Content-Security-Policy`-Header
-setzen. Sonst blockiert der Browser die Einbettung ins Portal. Die passenden Header setzt
+Für den Proxy bitte keine eigenen `X-Frame-Options`- oder `Content-Security-Policy`-Header
+ergänzen. Sonst blockiert der Browser die Einbettung ins Portal. Die passenden Header setzt
 der Dienst selbst.
 
-**c) Test:**
+**d) Test:**
 - `curl https://faktura.eeg-wienergy.at/healthz` liefert `ok`.
+- Im eegabrechnung-Verzeichnis prüft
+  `docker compose --profile caddy exec eegabrechnung-caddy wget -qO- http://eegfaktura-belege:8080/healthz`,
+  ob Caddy den Container im Netz erreicht (Antwort `ok`).
 - Direkt im Browser aufgerufen zeigt die Seite „Diese Seite ist nur im Mitgliederportal
   verfügbar.“ So soll es sein.
 - Im Mitgliederportal erscheint der Tab der Erweiterung mit den Belegen des Mitglieds.
