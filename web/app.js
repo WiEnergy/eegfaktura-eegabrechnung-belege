@@ -123,7 +123,12 @@ async function loadList() {
       btn.className = "link";
       btn.textContent = "Anzeigen";
       btn.addEventListener("click", () => openPdf(b));
-      act.append(btn);
+      const dl = document.createElement("button");
+      dl.type = "button";
+      dl.className = "link";
+      dl.textContent = "Herunterladen";
+      dl.addEventListener("click", () => download(b));
+      act.append(btn, " · ", dl);
       tr.append(act);
       tbody.append(tr);
     }
@@ -147,6 +152,41 @@ function errorText(e) {
 let doc = null;
 let scale = 1.0;
 let renderSeq = 0;
+let current = null; // { beleg, blob } des angezeigten PDFs
+
+function dateiname(b) {
+  return `${b.art === "gutschrift" ? "Gutschrift" : "Rechnung"}_${b.nummer}.pdf`;
+}
+
+function speichern(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Herunterladen braucht "allow-downloads" in der iframe-Sandbox des Portals.
+async function download(b) {
+  try {
+    const blob = current && current.beleg.nummer === b.nummer
+      ? current.blob
+      : new Blob([await api(`/api/belege/${encodeURIComponent(b.nummer)}/pdf`, true)], { type: "application/pdf" });
+    speichern(blob, dateiname(b));
+  } catch (e) {
+    alertText("Das PDF konnte nicht heruntergeladen werden.");
+  }
+}
+
+function alertText(msg) {
+  const st = $("liste").hidden ? $("pdfstatus") : $("status");
+  st.hidden = false;
+  st.classList.add("err");
+  st.textContent = msg;
+}
 
 async function openPdf(b) {
   $("liste").hidden = true;
@@ -159,6 +199,8 @@ async function openPdf(b) {
   st.textContent = "PDF wird geladen …";
   try {
     const buf = await api(`/api/belege/${encodeURIComponent(b.nummer)}/pdf`, true);
+    // Kopie für den Download behalten: pdf.js übergibt den Puffer an seinen Worker.
+    current = { beleg: b, blob: new Blob([buf.slice(0)], { type: "application/pdf" }) };
     if (doc) doc.destroy();
     doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
     scale = fitScale(await doc.getPage(1));
@@ -201,6 +243,7 @@ async function renderAll() {
 
 function back() {
   renderSeq++;
+  current = null;
   if (doc) { doc.destroy(); doc = null; }
   $("seiten").replaceChildren();
   $("ansicht").hidden = true;
@@ -208,6 +251,7 @@ function back() {
 }
 
 $("zurueck").addEventListener("click", back);
+$("herunterladen").addEventListener("click", () => { if (current) download(current.beleg); });
 $("groesser").addEventListener("click", () => { if (doc) { scale = Math.min(scale * 1.2, 4); renderAll(); } });
 $("kleiner").addEventListener("click", () => { if (doc) { scale = Math.max(scale / 1.2, 0.3); renderAll(); } });
 
