@@ -5,7 +5,7 @@ Zeigt Rechnungen und Gutschriften aus **EEGFaktura** im Mitgliederportal von
 eegabrechnung selbst wird dafür nicht verändert.
 
 - Eigener Container, Go ohne Fremdbibliotheken, `pdftotext` (poppler) zum Auslesen
-- PDFs werden **im Tab angezeigt** (pdf.js, im Image enthalten, kein CDN)
+- PDFs werden **im Tab angezeigt** (pdf.js, im Image enthalten, kein CDN) und lassen sich herunterladen
 - Jedes Mitglied sieht nur seine eigenen Belege (Zuordnung über die Mitgliedsnummer)
 - Erreichbar unter `https://faktura.eeg-wienergy.at`
 
@@ -144,9 +144,10 @@ Adresse, unter der Mitglieder das Portal öffnen (ohne Pfad, z. B. `https://port
 
 - Die Mitgliedsnummer in eegabrechnung muss der aus EEGFaktura entsprechen (z. B. `EFI005`).
   Der EEGFaktura-Sync überträgt sie so.
-- Herunterladen und Drucken sind im eingebetteten Tab nicht möglich, weil die iframe-Sandbox
-  von eegabrechnung `allow-downloads` und `allow-modals` nicht setzt. Die Belege werden daher
-  nur angezeigt.
+- Herunterladen funktioniert nur, wenn eegabrechnung in der iframe-Sandbox der Erweiterungen
+  `allow-downloads` setzt (`web/lib/portal-extensions.ts`). Ohne das blockiert der Browser den
+  Download still, die Anzeige im Tab geht trotzdem. Drucken aus dem Tab ist nicht möglich
+  (dafür fehlt `allow-modals`); das heruntergeladene PDF lässt sich normal drucken.
 
 ## Entwicklung
 
